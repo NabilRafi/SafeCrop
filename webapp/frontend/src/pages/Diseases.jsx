@@ -1,0 +1,129 @@
+import { Link } from 'react-router-dom';
+import { fileUrl, getDiseases } from '../api.js';
+import { useLoad } from '../lib/useLoad.js';
+import { cap } from '../lib/words.js';
+import Notice from '../components/Notice.jsx';
+import { ChartIcon, ChevronIcon } from '../components/Icons.jsx';
+import { useTitle } from '../lib/useTitle.js';
+
+// The 8 problems SafeCrop knows, from GET /api/diseases, grouped by crop.
+export default function Diseases() {
+  useTitle('Diseases');
+  const { data, error, loading, retry } = useLoad('diseases', getDiseases);
+
+  const groups = [];
+  for (const d of data || []) {
+    let g = groups.find((x) => x.crop === d.crop);
+    if (!g) groups.push((g = { crop: d.crop, items: [] }));
+    g.items.push(d);
+  }
+
+  return (
+    <main className="page">
+      <header className="page-head">
+        <h1 className="page-title">Diseases</h1>
+        <p className="page-sub">The 8 problems SafeCrop knows: 7 diseases and 1 insect pest. Tap one to learn more.</p>
+        <p className="page-sub">
+          Info-rich = a lot is written about it online. Info-scarce = little is written about it.
+        </p>
+        <p className="page-sub">
+          Local = a problem of Bangladesh's own crops (rice, black gram, jute). Foreign = studied mostly abroad (potato,
+          apple, pear, grape).
+        </p>
+      </header>
+
+      {loading && <DiseaseSkeleton />}
+
+      {error && (
+        <Notice
+          tone="error"
+          title="Could not load the diseases"
+          live
+          actions={
+            <button type="button" className="btn btn-outline btn-small" onClick={retry}>
+              Try again
+            </button>
+          }
+        >
+          <p>{error.message}</p>
+        </Notice>
+      )}
+
+      <div className="crop-groups">
+        {groups.map((g) => (
+          <section key={g.crop} aria-labelledby={`crop-${g.crop}`}>
+            <h2 id={`crop-${g.crop}`} className="crop-title">
+              {cap(g.crop)}
+            </h2>
+            <ul className="disease-cards">
+              {g.items.map((d) => (
+                <li key={d.id}>
+                  <DiseaseCard d={d} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {data && (
+        <Link to="/analysis" className="dcard analysis-link">
+          <span className="analysis-link-icon">
+            <ChartIcon />
+          </span>
+          <span className="dcard-body">
+            <span className="dcard-name">Model Analysis</span>
+            <span className="dcard-short">
+              How well SafeCrop names info-rich and info-scarce diseases on clean and very noisy photos.
+            </span>
+          </span>
+          <ChevronIcon className="dcard-chevron" />
+        </Link>
+      )}
+    </main>
+  );
+}
+
+// Group A diseases have a lot written about them online, group B very little (see the project story).
+const INFO = { A: 'info-rich', B: 'info-scarce' };
+// Where the disease comes from (research repo, docs/DATA.md): local to Bangladesh or foreign.
+const LOCAL = new Set(['rice_stem_borer', 'black_gram_yellow_mosaic', 'jute_mosaic', 'jute_dieback']);
+
+export function DiseaseCard({ d }) {
+  return (
+    <Link to={`/diseases/${d.id}`} className="dcard">
+      <span className="dcard-photo">
+        {d.thumb_url && <img src={fileUrl(d.thumb_url)} alt="" loading="lazy" width="200" height="200" />}
+      </span>
+      <span className="dcard-body">
+        <span className="dcard-name">
+          <span>
+            {d.name_en} <span className="dcard-info">({INFO[d.group] || 'not grouped'}, {LOCAL.has(d.id) ? 'local' : 'foreign'})</span>
+          </span>
+          {d.kind === 'pest' && <span className="tag">Insect pest</span>}
+        </span>
+        <span className="dcard-bn" lang="bn">
+          {d.name_bn}
+        </span>
+        <span className="dcard-short">{d.short}</span>
+      </span>
+      <ChevronIcon className="dcard-chevron" />
+    </Link>
+  );
+}
+
+function DiseaseSkeleton() {
+  return (
+    <ul className="disease-cards" aria-label="Loading">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="dcard dcard-loading">
+          <span className="dcard-photo" />
+          <span className="dcard-body">
+            <span className="skeleton" />
+            <span className="skeleton short" />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
